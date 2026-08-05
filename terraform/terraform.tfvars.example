@@ -1,0 +1,14 @@
+# ==============================================================================
+# Terraform Infrastructure Orchestration Configuration Template
+# Copy this file to `terraform.tfvars` and fill in your values.
+# ==============================================================================
+
+project_id         = "mock-project-id"
+region             = "us-central1"
+domain_name        = "app.mockdomain.com"
+billing_account    = "000000-000000-000000"
+notification_email = "developer@example.com"
+
+# GitHub Configuration
+github_owner     = "mock-owner"
+github_repo_name = "mock-repo-name"

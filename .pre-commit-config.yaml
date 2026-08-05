@@ -7,6 +7,7 @@ repos:
       - id: end-of-file-fixer
       - id: check-yaml
       - id: check-added-large-files
+      - id: detect-private-key
 
   # Python (Backend) - using Ruff for fast linting/formatting
   - repo: https://github.com/astral-sh/ruff-pre-commit
@@ -29,3 +30,12 @@ repos:
     rev: v1.86.0
     hooks:
       - id: terraform_fmt
+
+  # Secret scanning local guardrail
+  - repo: local
+    hooks:
+      - id: custom-detect-secrets
+        name: Custom Secret Scanning Guardrail
+        entry: python3 scripts/detect_secrets.py
+        language: system
+        files: ^.*$
