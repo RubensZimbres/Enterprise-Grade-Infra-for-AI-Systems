@@ -48,7 +48,7 @@ resource "google_sql_database_instance" "postgres" {
     ip_configuration {
       ipv4_enabled    = false # No public IP for security
       private_network = var.network_id
-      require_ssl     = true  # Enforce SSL/TLS for all DB connections
+      require_ssl     = true # Enforce SSL/TLS for all DB connections
     }
 
     backup_configuration {
