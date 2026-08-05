@@ -482,7 +482,13 @@ REGION=us-central1
 
 ### Configuration
 
-Create a `.env.local` file in `frontend-nextjs/`:
+Copy the provided template `.env.local.example` file to `.env.local` in `frontend-nextjs/`:
+
+```bash
+cp frontend-nextjs/.env.local.example frontend-nextjs/.env.local
+```
+
+And configure your settings in `.env.local`:
 
 ```env
 # Backend URL (Proxy or Direct)
@@ -762,11 +768,14 @@ This step sets up the VPC, Database, Artifact Registry, Cloud Build Triggers, an
 
 ### Step 1: Create `terraform.tfvars`
 
-Navigate to the terraform directory and create a `terraform.tfvars` file:
+Navigate to the terraform directory, copy the provided `terraform.tfvars.example` template to `terraform.tfvars`:
 
 ```bash
 cd terraform
+cp terraform.tfvars.example terraform.tfvars
 ```
+
+And configure your variables in `terraform.tfvars`:
 
 ```hcl
 project_id         = "your-project-id"

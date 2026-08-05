@@ -5,7 +5,8 @@ from unittest.mock import MagicMock
 # 1. Set required environment variables for testing
 os.environ["PROJECT_ID"] = "test-project"
 os.environ["REGION"] = "us-central1"
-os.environ["DATABASE_URL"] = "sqlite:///./test.db"
+os.environ["DATABASE_URL"] = "sqlite:///:memory:"
+os.environ["DEBUG"] = "true"
 
 # 2. Mock Google Cloud Secret Manager to avoid network calls during config import
 mock_secret_manager = MagicMock()
@@ -25,7 +26,7 @@ def access_secret_side_effect(request=None, **kwargs):
         mock_res.payload.data.decode.return_value = "us-central1"
     elif secret_id == "DATABASE_URL":
         # Use an in-memory sqlite db for tests if possible, or a valid connection string structure
-        mock_res.payload.data.decode.return_value = "sqlite:///./test.db"
+        mock_res.payload.data.decode.return_value = "sqlite:///:memory:"
     elif secret_id == "DB_HOST":
         mock_res.payload.data.decode.return_value = "localhost"
     elif secret_id == "DB_USER":

@@ -1,0 +1,10 @@
+# /terraform/terraform.tfvars.example
+project_id         = "your-project-id"
+region             = "us-central1"
+domain_name        = "app.yourdomain.com"
+billing_account    = "000000-000000-000000"
+notification_email = "admin@example.com"
+
+# GitHub Configuration
+github_owner     = "your-github-username"
+github_repo_name = "your-repo-name"

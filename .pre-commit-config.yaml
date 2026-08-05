@@ -1,4 +1,13 @@
 repos:
+  # Secret Scanning
+  - repo: local
+    hooks:
+      - id: detect-secrets
+        name: Detect Secrets
+        entry: python3 detect_secrets.py
+        language: system
+        files: ""
+
   # General checks
   - repo: https://github.com/pre-commit/pre-commit-hooks
     rev: v4.5.0

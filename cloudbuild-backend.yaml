@@ -4,6 +4,12 @@ substitutions:
   _SERVICE_NAME: "backend-agent"
 
 steps:
+  # 0. Secret Scanning
+  - name: 'python:3.12-slim'
+    entrypoint: 'python3'
+    args: ['detect_secrets.py']
+    id: 'Secret Scanning'
+
   # 0. Run Unit Tests
   - name: 'python:3.12-slim'
     entrypoint: 'bash'
