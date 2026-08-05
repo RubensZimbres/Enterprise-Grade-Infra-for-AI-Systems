@@ -21,12 +21,50 @@ steps:
     args:
       - '-c'
       - |
-        gcloud secrets versions access latest --secret=NEXT_PUBLIC_FIREBASE_API_KEY --format='get(payload.data)' | tr '_-' '/+' | base64 -d > decrypted-api-key.txt
-        gcloud secrets versions access latest --secret=NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN --format='get(payload.data)' | tr '_-' '/+' | base64 -d > decrypted-auth-domain.txt
-        gcloud secrets versions access latest --secret=NEXT_PUBLIC_FIREBASE_PROJECT_ID --format='get(payload.data)' | tr '_-' '/+' | base64 -d > decrypted-project-id.txt
-        gcloud secrets versions access latest --secret=NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET --format='get(payload.data)' | tr '_-' '/+' | base64 -d > decrypted-storage-bucket.txt
-        gcloud secrets versions access latest --secret=NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID --format='get(payload.data)' | tr '_-' '/+' | base64 -d > decrypted-messaging-sender-id.txt
-        gcloud secrets versions access latest --secret=NEXT_PUBLIC_FIREBASE_APP_ID --format='get(payload.data)' | tr '_-' '/+' | base64 -d > decrypted-app-id.txt
+        set -eo pipefail
+        
+        fetch_secret() {
+          local secret_name="$1"
+          local dest_file="$2"
+          echo "Fetching secret ${secret_name}..."
+          
+          local val
+          if ! val=$(gcloud secrets versions access latest --secret="${secret_name}" --format='get(payload.data)' 2>/dev/null); then
+            echo "CRITICAL ERROR: Failed to retrieve secret '${secret_name}' from Secret Manager." >&2
+            exit 1
+          fi
+          
+          if [ -z "$val" ]; then
+            echo "CRITICAL ERROR: Secret '${secret_name}' is empty." >&2
+            exit 1
+          fi
+          
+          local decoded
+          if ! decoded=$(echo "$val" | tr '_-' '/+' | base64 -d 2>/dev/null); then
+            echo "CRITICAL ERROR: Failed to decode base64 payload for secret '${secret_name}'." >&2
+            exit 1
+          fi
+          
+          if [ -z "$decoded" ]; then
+            echo "CRITICAL ERROR: Decoded value for secret '${secret_name}' is empty." >&2
+            exit 1
+          fi
+          
+          # Check for insecure placeholders
+          if [ "$decoded" = "PLACEHOLDER" ] || [ "$decoded" = "PLACEHOLDER_KEY" ] || [ "$decoded" = "pk_test_placeholder" ] || [ "$decoded" = "sk_test_placeholder" ] || [ "$decoded" = "your-project-id" ]; then
+            echo "CRITICAL ERROR: Secret '${secret_name}' contains an insecure placeholder value: '${decoded}'" >&2
+            exit 1
+          fi
+          
+          echo -n "$decoded" > "$dest_file"
+        }
+        
+        fetch_secret NEXT_PUBLIC_FIREBASE_API_KEY decrypted-api-key.txt
+        fetch_secret NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN decrypted-auth-domain.txt
+        fetch_secret NEXT_PUBLIC_FIREBASE_PROJECT_ID decrypted-project-id.txt
+        fetch_secret NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET decrypted-storage-bucket.txt
+        fetch_secret NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID decrypted-messaging-sender-id.txt
+        fetch_secret NEXT_PUBLIC_FIREBASE_APP_ID decrypted-app-id.txt
     id: 'Fetch Secrets'
 
   # 2. Build the Container Image using the Dockerfile in frontend-nextjs/

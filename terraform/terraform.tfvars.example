@@ -1,0 +1,12 @@
+# /terraform/terraform.tfvars.example
+# Copy this file to terraform.tfvars and fill in your actual settings.
+
+project_id         = "YOUR_GCP_PROJECT_ID"
+region             = "us-central1"
+domain_name        = "app.yourdomain.com"
+billing_account    = "YOUR_BILLING_ACCOUNT_ID"
+notification_email = "user@example.com"
+
+# GitHub Configuration
+github_owner     = "YOUR_GITHUB_OWNER"
+github_repo_name = "YOUR_GITHUB_REPO_NAME"

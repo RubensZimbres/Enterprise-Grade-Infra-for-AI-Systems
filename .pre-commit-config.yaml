@@ -7,6 +7,15 @@ repos:
       - id: end-of-file-fixer
       - id: check-yaml
       - id: check-added-large-files
+      - id: detect-private-key
+
+  # Secret scanning
+  - repo: https://github.com/Yelp/detect-secrets
+    rev: v1.5.0
+    hooks:
+      - id: detect-secrets
+        args: ['--baseline', '.secrets.baseline']
+        exclude: (package-lock\.json|.*\.test\.tsx|.*\.test\.ts)
 
   # Python (Backend) - using Ruff for fast linting/formatting
   - repo: https://github.com/astral-sh/ruff-pre-commit

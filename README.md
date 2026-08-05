@@ -419,7 +419,14 @@ docker-compose up -d
 
 ### Configuration
 
-Create a `.env` file in `backend-agent/`:
+Copy the template configuration file in `backend-agent/` and fill in your settings:
+
+```bash
+cd backend-agent
+cp .env.example .env
+```
+
+Your `.env` should look like this (configured for local development by default):
 
 ```env
 # Disable Secret Manager loading
@@ -482,7 +489,14 @@ REGION=us-central1
 
 ### Configuration
 
-Create a `.env.local` file in `frontend-nextjs/`:
+Copy the template configuration file in `frontend-nextjs/` and fill in your settings:
+
+```bash
+cd frontend-nextjs
+cp .env.example .env.local
+```
+
+Your `.env.local` should look like this (configured for local development by default):
 
 ```env
 # Backend URL (Proxy or Direct)
@@ -1207,14 +1221,43 @@ gcloud firestore databases restore \
 
 ---
 
-## Pre-Commit
+## Pre-Commit Git Hygiene & Security Scanning
+
+To prevent accidental leaks of sensitive files or secrets (like API keys and private keys) into version control, we have set up an automated pre-commit hook scanning suite utilizing Yelp's `detect-secrets` and standard validation tools.
+
+### 1. Installation
+
+First, install the pre-commit CLI tool and `detect-secrets` in your local development environment:
+
+```bash
+pip install pre-commit detect-secrets
+```
+
+### 2. Initialization
+
+Set up the git hook scripts in your local `.git/hooks` directory:
 
 ```bash
 pre-commit install
-pre-commit run --all-files
-git status && git diff
-git add ... ... && git commit -m "...."
 ```
+
+### 3. Usage & Secret Scanning Baseline
+
+The pre-commit hooks run automatically on every `git commit`. The secret scanner checks your changes against `.secrets.baseline` (which tracks known test variables and safely masks mock secrets to prevent false positives).
+
+To scan all files in the repository and verify local hygiene:
+
+```bash
+pre-commit run --all-files
+```
+
+If you accidentally introduce a real secret, pre-commit will block the commit with a detailed error. If a false positive is detected, you can update the baseline by running:
+
+```bash
+detect-secrets scan --exclude-files 'package-lock\.json|.*\.test\.tsx|.*\.test\.ts' > .secrets.baseline
+```
+
+Make sure to always keep `.secrets.baseline` updated and commit it.
 
 **Acknowledgements**
 ✨ Google ML Developer Programs and Google Developers Program supported this work by providing Google Cloud Credits (and awesome tutorials for the Google Developer Experts)✨
