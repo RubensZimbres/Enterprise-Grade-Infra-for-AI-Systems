@@ -249,3 +249,17 @@ Thumbs.db
 .env.development.local
 .env.test.local
 .env.production.local
+
+# Enterprise Secret Governance - Explicit Repository-Wide Safety Rules
+.env*
+*.tfvars
+*.tfvars.json
+*.db
+*.sqlite
+*.sqlite3
+/test.db
+/backend-agent/test.db
+
+# Allow templates and examples
+!*.example
+!*.template

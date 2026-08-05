@@ -1,0 +1,10 @@
+# /terraform/terraform.tfvars.example
+project_id         = "project-id-placeholder"
+region             = "us-central1"
+domain_name        = "app.placeholder.com"
+billing_account    = "000000-000000-000000"
+notification_email = "admin@example.com"
+
+# GitHub Configuration
+github_owner     = "github-owner-placeholder"
+github_repo_name = "github-repo-placeholder"
