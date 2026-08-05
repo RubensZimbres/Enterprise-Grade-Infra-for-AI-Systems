@@ -1,0 +1,10 @@
+# Terraform local variables template
+project_id         = "your-gcp-project-id"
+region             = "us-central1"
+domain_name        = "app.yourdomain.com"
+billing_account    = "XXXXXX-XXXXXX-XXXXXX"
+notification_email = "your-email@example.com"
+
+# GitHub Configuration
+github_owner     = "your-github-username"
+github_repo_name = "your-repo-name"
