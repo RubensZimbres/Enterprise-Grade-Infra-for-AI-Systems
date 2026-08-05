@@ -4,7 +4,46 @@ substitutions:
   _SERVICE_NAME: "backend-agent"
 
 steps:
-  # 0. Run Unit Tests
+  # 0. Mandatory Secret Scanning
+  - name: 'python:3.12-slim'
+    entrypoint: 'bash'
+    args:
+      - '-c'
+      - |
+        echo "==> Running Security Check: Mandatory Secret Scanning..."
+        pip install -q detect-secrets
+        detect-secrets scan --exclude-files '.*example' --exclude-files '.*template' > baseline.json
+        
+        # Parse output using Python for robustness
+        python3 -c "
+        import sys, json
+        data = json.load(open('baseline.json'))
+        results = data.get('results', {})
+        secrets_count = sum(len(v) for v in results.values())
+        print(f'Detected secrets count: {secrets_count}')
+        if secrets_count > 0:
+            sys.exit(1)
+        "
+        if [ $? -ne 0 ]; then
+          echo "========================================================================="
+          echo " CRITICAL SECURITY VIOLATION: Accidental Secret Exposure Detected! "
+          echo "========================================================================="
+          echo "Sensitive keys or credentials have been found in your commit."
+          echo "To prevent security breaches, we enforce a strict Secret Zero policy."
+          echo ""
+          echo "INSTRUCTIONS FOR USING ENTERPRISE SECRET MANAGER:"
+          echo "1. Do NOT commit passwords, API keys, or raw .env / .tfvars files."
+          echo "2. Store secrets in Google Cloud Secret Manager:"
+          echo "   gcloud secrets create MY_SECRET_NAME --data-file=my_secret_file"
+          echo "3. Reference them in cloudbuild-backend.yaml / cloudbuild-frontend.yaml"
+          echo "   using Secret Manager integration."
+          echo "========================================================================="
+          exit 1
+        fi
+        echo "==> Secret Scanning Passed! No active secrets found in codebase."
+    id: 'Mandatory Secret Scanning'
+
+  # 1. Run Unit Tests
   - name: 'python:3.12-slim'
     entrypoint: 'bash'
     args:

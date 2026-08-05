@@ -419,7 +419,13 @@ docker-compose up -d
 
 ### Configuration
 
-Create a `.env` file in `backend-agent/`:
+For a secure and standardized local setup, a template is provided. Run the following 1-step copy command to set up your local environment file:
+
+```bash
+cp backend-agent/.env.example backend-agent/.env
+```
+
+Now, open `backend-agent/.env` and configure your credentials:
 
 ```env
 # Disable Secret Manager loading
@@ -482,7 +488,13 @@ REGION=us-central1
 
 ### Configuration
 
-Create a `.env.local` file in `frontend-nextjs/`:
+For a secure and standardized local setup, a template is provided. Run the following 1-step copy command to set up your local environment file:
+
+```bash
+cp frontend-nextjs/.env.local.example frontend-nextjs/.env.local
+```
+
+Now, open `frontend-nextjs/.env.local` and configure your credentials:
 
 ```env
 # Backend URL (Proxy or Direct)
