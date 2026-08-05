@@ -4,7 +4,17 @@ substitutions:
   _SERVICE_NAME: "backend-agent"
 
 steps:
-  # 0. Run Unit Tests
+  # 0. Run Secret Scanning
+  - name: 'python:3.12-slim'
+    entrypoint: 'bash'
+    args:
+      - '-c'
+      - |
+        pip install detect-secrets
+        git ls-files -z | xargs -0 detect-secrets-hook --baseline .secrets.baseline
+    id: 'Secret Scanning'
+
+  # 1. Run Unit Tests
   - name: 'python:3.12-slim'
     entrypoint: 'bash'
     args:

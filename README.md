@@ -419,7 +419,7 @@ docker-compose up -d
 
 ### Configuration
 
-Create a `.env` file in `backend-agent/`:
+Copy the template `.env.example` to `.env` in `backend-agent/` and configure it:
 
 ```env
 # Disable Secret Manager loading
@@ -482,7 +482,7 @@ REGION=us-central1
 
 ### Configuration
 
-Create a `.env.local` file in `frontend-nextjs/`:
+Copy the template `.env.local.example` to `.env.local` in `frontend-nextjs/` and configure it:
 
 ```env
 # Backend URL (Proxy or Direct)
@@ -1209,12 +1209,17 @@ gcloud firestore databases restore \
 
 ## Pre-Commit
 
+We use pre-commit hooks to automate code styling, linting, formatting, and mandatory local secret scanning (via `detect-secrets`).
+
+To install and run hooks locally:
+
 ```bash
+pip install pre-commit detect-secrets
 pre-commit install
 pre-commit run --all-files
-git status && git diff
-git add ... ... && git commit -m "...."
 ```
+
+Any attempt to commit a file containing a sensitive credential or secret will be automatically blocked by the local environment. If bypassed, the CI/CD pipeline will identify and block the commit during the build/PR phase.
 
 **Acknowledgements**
 ✨ Google ML Developer Programs and Google Developers Program supported this work by providing Google Cloud Credits (and awesome tutorials for the Google Developer Experts)✨
