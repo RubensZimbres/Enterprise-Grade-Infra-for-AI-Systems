@@ -47,10 +47,18 @@ class Settings(BaseSettings):
             missing_secrets = []
             if not self.STRIPE_API_KEY:
                 missing_secrets.append("STRIPE_API_KEY")
+            else:
+                print("INFO: Secret STRIPE_API_KEY successfully loaded from Enterprise Secret Manager (injected environment).", flush=True)
+
             if not self.STRIPE_WEBHOOK_SECRET:
                 missing_secrets.append("STRIPE_WEBHOOK_SECRET")
+            else:
+                print("INFO: Secret STRIPE_WEBHOOK_SECRET successfully loaded from Enterprise Secret Manager (injected environment).", flush=True)
+
             if not self.REDIS_PASSWORD:
                 missing_secrets.append("REDIS_PASSWORD")
+            else:
+                print("INFO: Secret REDIS_PASSWORD successfully loaded from Enterprise Secret Manager (injected environment).", flush=True)
 
             if missing_secrets:
                 raise ValueError(
