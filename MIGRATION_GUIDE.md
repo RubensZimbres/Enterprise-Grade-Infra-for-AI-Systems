@@ -50,3 +50,60 @@ To verify the extension is installed, log into the database and run:
 ```sql
 SELECT * FROM pg_extension WHERE extname = 'vector';
 ```
+
+---
+
+# Configuration Migration & Git Hygiene Guide
+
+To prevent sensitive information (such as environment variables, local databases, and terraform state/plan files) from being exposed in version control, tracked configuration files have been untracked from the repository index and replaced with template files (`.example`).
+
+## 1. Local Configuration Setup
+
+Developers must manually create their local configuration files by copying from the provided templates in each service directory:
+
+### Backend Agent (`backend-agent/`)
+
+```bash
+cp backend-agent/.env.example backend-agent/.env
+```
+
+Edit `backend-agent/.env` to populate local credentials and database connection details.
+
+### Frontend (`frontend-nextjs/`)
+
+```bash
+cp frontend-nextjs/.env.local.example frontend-nextjs/.env.local
+```
+
+Edit `frontend-nextjs/.env.local` to set your local backend API URLs and Firebase keys.
+
+### Terraform (`terraform/`)
+
+```bash
+cp terraform/terraform.tfvars.example terraform/terraform.tfvars
+```
+
+Edit `terraform/terraform.tfvars` with project-specific infrastructure values.
+
+### Functions (`functions/pdf-ingest/`)
+
+```bash
+cp functions/pdf-ingest/.env.example functions/pdf-ingest/.env
+```
+
+## 2. Pre-Commit Hook Activation
+
+Pre-commit hooks are configured to automatically prevent accidental staging and committing of sensitive files (`.env`, `.env.local`, `*.tfvars`, `*.tfplan`, `*.db`) and secrets.
+
+Activate the pre-commit hooks locally:
+
+```bash
+pip install pre-commit
+pre-commit install
+```
+
+To run pre-commit manually across all files:
+
+```bash
+pre-commit run --all-files
+```

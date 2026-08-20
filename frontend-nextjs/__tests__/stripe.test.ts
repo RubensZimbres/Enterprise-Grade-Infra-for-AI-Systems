@@ -20,9 +20,12 @@ describe("getStripe", () => {
     jest.doMock("stripe", () => mockedStripe);
 
     // Stripe constructor mock implementation by default
-    mockedStripe.mockImplementation(() => ({
-      // dummy stripe instance properties if needed
-    } as unknown as Stripe));
+    mockedStripe.mockImplementation(
+      () =>
+        ({
+          // dummy stripe instance properties if needed
+        }) as unknown as Stripe,
+    );
   });
 
   it("should throw an error if STRIPE_SECRET_KEY is not found", async () => {
@@ -47,7 +50,10 @@ describe("getStripe", () => {
 
     expect(mockedGetSecret).toHaveBeenCalledWith("STRIPE_SECRET_KEY");
     expect(mockedGetSecret).toHaveBeenCalledTimes(1);
-    expect(mockedStripe).toHaveBeenCalledWith(mockSecretKey, expect.any(Object));
+    expect(mockedStripe).toHaveBeenCalledWith(
+      mockSecretKey,
+      expect.any(Object),
+    );
     expect(mockedStripe).toHaveBeenCalledTimes(1);
     expect(instance1).toBeDefined();
 
@@ -56,6 +62,6 @@ describe("getStripe", () => {
 
     expect(instance2).toBe(instance1);
     expect(mockedGetSecret).toHaveBeenCalledTimes(1); // Should not have been called again
-    expect(mockedStripe).toHaveBeenCalledTimes(1);    // Should not have been instantiated again
+    expect(mockedStripe).toHaveBeenCalledTimes(1); // Should not have been instantiated again
   });
 });
