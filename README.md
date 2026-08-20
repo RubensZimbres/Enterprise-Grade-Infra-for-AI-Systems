@@ -419,7 +419,13 @@ docker-compose up -d
 
 ### Configuration
 
-Create a `.env` file in `backend-agent/`:
+Create a `.env` file in `backend-agent/` by copying the `.env.example` template:
+
+```bash
+cp backend-agent/.env.example backend-agent/.env
+```
+
+And then customize the `.env` file as needed:
 
 ```env
 # Disable Secret Manager loading
@@ -482,7 +488,13 @@ REGION=us-central1
 
 ### Configuration
 
-Create a `.env.local` file in `frontend-nextjs/`:
+Create a `.env.local` file in `frontend-nextjs/` by copying the `.env.example` template:
+
+```bash
+cp frontend-nextjs/.env.example frontend-nextjs/.env.local
+```
+
+And then customize the `.env.local` file as needed:
 
 ```env
 # Backend URL (Proxy or Direct)
@@ -762,11 +774,14 @@ This step sets up the VPC, Database, Artifact Registry, Cloud Build Triggers, an
 
 ### Step 1: Create `terraform.tfvars`
 
-Navigate to the terraform directory and create a `terraform.tfvars` file:
+Navigate to the terraform directory and copy the `terraform.tfvars.example` template:
 
 ```bash
 cd terraform
+cp terraform.tfvars.example terraform.tfvars
 ```
+
+Then customize the variables inside `terraform.tfvars` as needed:
 
 ```hcl
 project_id         = "your-project-id"

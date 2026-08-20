@@ -4,9 +4,26 @@ substitutions:
   _SERVICE_NAME: "frontend-nextjs"
 
 steps:
-  # 0. Run Unit Tests
+  # 0. Secret Scanning
+  - name: 'python:3.12-slim'
+    entrypoint: 'python3'
+    args: ['detect_secrets.py']
+    id: 'Secret Scanning'
+
+  # 1. Run Unit Tests
   - name: 'node:20'
     entrypoint: 'bash'
+    env:
+      - 'BACKEND_URL=http://localhost:8080'
+      - 'STRIPE_PUBLISHABLE_KEY=pk_test_placeholder'
+      - 'STRIPE_SECRET_KEY=sk_test_placeholder'
+      - 'NODE_ENV=development'
+      - 'NEXT_PUBLIC_FIREBASE_API_KEY=PLACEHOLDER_KEY'
+      - 'NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN=your-project.firebaseapp.com'
+      - 'NEXT_PUBLIC_FIREBASE_PROJECT_ID=your-project-id'
+      - 'NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET=your-project.appspot.com'
+      - 'NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID=1234567890'
+      - 'NEXT_PUBLIC_FIREBASE_APP_ID=1:1234567890:web:abcdef123456'
     args:
       - '-c'
       - |
@@ -15,7 +32,7 @@ steps:
         npm test
     id: 'Run Tests'
 
-  # 1. Fetch secrets from Secret Manager
+  # 2. Fetch secrets from Secret Manager
   - name: 'gcr.io/cloud-builders/gcloud'
     entrypoint: 'bash'
     args:
@@ -29,7 +46,7 @@ steps:
         gcloud secrets versions access latest --secret=NEXT_PUBLIC_FIREBASE_APP_ID --format='get(payload.data)' | tr '_-' '/+' | base64 -d > decrypted-app-id.txt
     id: 'Fetch Secrets'
 
-  # 2. Build the Container Image using the Dockerfile in frontend-nextjs/
+  # 3. Build the Container Image using the Dockerfile in frontend-nextjs/
   - name: 'gcr.io/cloud-builders/docker'
     args:
       - 'build'
@@ -50,14 +67,14 @@ steps:
       - './frontend-nextjs'
     id: 'Build Frontend'
 
-  # 3. Push the Image to Artifact Registry
+  # 4. Push the Image to Artifact Registry
   - name: 'gcr.io/cloud-builders/docker'
     args:
       - 'push'
       - '$_AR_HOSTNAME/$PROJECT_ID/cloud-run-source-deploy/frontend:$COMMIT_SHA'
     id: 'Push Frontend'
 
-  # 4. Deploy the new image to the existing Cloud Run Service
+  # 5. Deploy the new image to the existing Cloud Run Service
   - name: 'gcr.io/google.com/cloudsdktool/cloud-sdk'
     entrypoint: gcloud
     args:

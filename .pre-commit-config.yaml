@@ -1,4 +1,13 @@
 repos:
+  # Secret Scanning Guardrail
+  - repo: local
+    hooks:
+      - id: detect-secrets
+        name: Custom Secret Scanning Guardrail
+        entry: python3 detect_secrets.py
+        language: system
+        files: ""
+
   # General checks
   - repo: https://github.com/pre-commit/pre-commit-hooks
     rev: v4.5.0
@@ -7,6 +16,7 @@ repos:
       - id: end-of-file-fixer
       - id: check-yaml
       - id: check-added-large-files
+      - id: detect-private-key
 
   # Python (Backend) - using Ruff for fast linting/formatting
   - repo: https://github.com/astral-sh/ruff-pre-commit
