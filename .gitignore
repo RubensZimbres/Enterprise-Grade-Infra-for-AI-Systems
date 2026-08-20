@@ -226,13 +226,18 @@ npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
 
-# Backend
-backend-agent/venv
+# Databases
+*.db
+*.sqlite
+*.sqlite3
+test.db
 backend-agent/test.db
 
 # Terraform
 *.tfstate
 *.tfstate.backup
+*.tfplan
+*.tfplan.*
 crash.log
 override.tf
 override.tf.json
@@ -245,7 +250,6 @@ Thumbs.db
 
 # Environment Variables
 .env
-.env.local
-.env.development.local
-.env.test.local
-.env.production.local
+.env.*
+!.env*.example
+!*.example
