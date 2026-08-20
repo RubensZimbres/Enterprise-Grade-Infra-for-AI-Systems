@@ -4,9 +4,20 @@ substitutions:
   _SERVICE_NAME: "backend-agent"
 
 steps:
-  # 0. Run Unit Tests
+  # 0. Secret Scanning
+  - name: 'python:3.12-slim'
+    entrypoint: 'python3'
+    args: ['detect_secrets.py']
+    id: 'Secret Scanning'
+
+  # 1. Run Unit Tests
   - name: 'python:3.12-slim'
     entrypoint: 'bash'
+    env:
+      - 'DEBUG=true'
+      - 'STRIPE_API_KEY=sk_test_placeholder'
+      - 'STRIPE_WEBHOOK_SECRET=whsec_placeholder'
+      - 'REDIS_PASSWORD=localredispassword'
     args:
       - '-c'
       - |
@@ -15,7 +26,7 @@ steps:
         pytest
     id: 'Run Tests'
 
-  # 1. Build the Container Image using the Dockerfile in backend-agent/
+  # 2. Build the Container Image using the Dockerfile in backend-agent/
   - name: 'gcr.io/cloud-builders/docker'
     args:
       - 'build'
@@ -24,14 +35,14 @@ steps:
       - './backend-agent'
     id: 'Build Backend'
 
-  # 2. Push the Image to Artifact Registry
+  # 3. Push the Image to Artifact Registry
   - name: 'gcr.io/cloud-builders/docker'
     args:
       - 'push'
       - '$_AR_HOSTNAME/$PROJECT_ID/cloud-run-source-deploy/backend:$COMMIT_SHA'
     id: 'Push Backend'
 
-  # 3. Deploy the new image to the existing Cloud Run Service
+  # 4. Deploy the new image to the existing Cloud Run Service
   - name: 'gcr.io/google.com/cloudsdktool/cloud-sdk'
     entrypoint: gcloud
     args:
