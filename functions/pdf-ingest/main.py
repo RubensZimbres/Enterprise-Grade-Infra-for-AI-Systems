@@ -11,7 +11,7 @@ from urllib.parse import quote_plus
 
 
 # Helper
-def get_secret(project_id: str, secret_id: str, version_id: str = "1") -> str:
+def get_secret(project_id: str, secret_id: str, version_id: str = "latest") -> str:
     try:
         client = secretmanager.SecretManagerServiceClient()
         name = f"projects/{project_id}/secrets/{secret_id}/versions/{version_id}"
@@ -59,7 +59,8 @@ def get_embeddings():
     return embeddings_client
 
 
-async def process_document(local_path):
+async def process_document(local_path, doc_key=None):
+    doc_key = doc_key or os.path.basename(local_path)
     print(f"📄 Processing {local_path}...")
 
     # 1. Load
@@ -89,8 +90,9 @@ async def process_document(local_path):
         use_jsonb=True,
     )
 
-    # 4. Upsert
-    await vector_store.add_documents(chunks)
+    # 4. Upsert with deterministic ids (see process_document's doc_key).
+    ids = [f"{doc_key}::{i}" for i in range(len(chunks))]
+    await vector_store.aadd_documents(chunks, ids=ids)
     print("✅ Successfully ingested chunks.")
 
 
@@ -123,10 +125,10 @@ def ingest_pdf(cloud_event):
 
     try:
         # Run async process
-        asyncio.run(process_document(local_path))
+        asyncio.run(process_document(local_path, doc_key=f"{bucket_name}/{file_name}"))
     except Exception as e:
         print("❌ Error processing document")
-        raise e
+        raise
     finally:
         # Cleanup
         if os.path.exists(local_path):

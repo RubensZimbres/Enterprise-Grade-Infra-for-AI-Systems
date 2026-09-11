@@ -39,7 +39,7 @@ async def test_ingest_flow(mock_pgvector, mock_embeddings, mock_splitter, mock_l
 
     # Mock PGVector
     mock_vector_store = mock_pgvector.return_value
-    mock_vector_store.add_documents = AsyncMock()
+    mock_vector_store.aadd_documents = AsyncMock()
 
     # Run Ingest
     # We need to mock os.path.exists to return True for DATA_PATH check
@@ -54,8 +54,8 @@ async def test_ingest_flow(mock_pgvector, mock_embeddings, mock_splitter, mock_l
     mock_splitter.assert_called()
     mock_splitter_instance.split_documents.assert_called()
 
-    # Verify vector store add_documents was called
-    mock_vector_store.add_documents.assert_called()
+    # Verify vector store aadd_documents (the async variant) was called
+    mock_vector_store.aadd_documents.assert_called()
 
 
 # --- Chat Flow with Permissions Tests ---

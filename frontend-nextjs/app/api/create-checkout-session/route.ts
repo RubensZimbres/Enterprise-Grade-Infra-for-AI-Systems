@@ -1,23 +1,60 @@
 import { NextResponse } from "next/server";
 import { getStripe } from "@/lib/stripe";
 import { headers } from "next/headers";
+import { randomBytes } from "crypto";
+import { getAuth } from "firebase-admin/auth";
+import { getApps, initializeApp } from "firebase-admin/app";
+
+function adminAuth() {
+  if (getApps().length === 0) {
+    // Application Default Credentials on Cloud Run
+    initializeApp();
+  }
+  return getAuth();
+}
 
 export async function POST(req: Request) {
   try {
-    const { email } = await req.json();
+    // The email used to come from the request body, unauthenticated. The
+    // backend webhook grants the subscription to whatever address the Stripe
+    // session carries, so a caller could aim a purchase at an account they do
+    // not own. Take the address from the verified Firebase token instead.
+    const authHeader = (await headers()).get("authorization");
+    if (!authHeader?.startsWith("Bearer ")) {
+      return NextResponse.json(
+        { error: "Unauthorized: sign in before starting a checkout" },
+        { status: 401 },
+      );
+    }
+
+    let email: string | undefined;
+    try {
+      const decoded = await adminAuth().verifyIdToken(
+        authHeader.slice("Bearer ".length),
+      );
+      email = decoded.email;
+    } catch {
+      return NextResponse.json(
+        { error: "Unauthorized: invalid session" },
+        { status: 401 },
+      );
+    }
 
     if (!email) {
-      return NextResponse.json({ error: "Email is required" }, { status: 400 });
+      return NextResponse.json(
+        { error: "Your account has no email address" },
+        { status: 400 },
+      );
     }
 
     const stripe = await getStripe();
-    const headersList = headers();
+    const headersList = await headers();
     const origin = headersList.get("origin") || headersList.get("host") || "";
     // Ensure protocol is present
     const protocol = process.env.NODE_ENV === "development" ? "http" : "https";
     const host = origin.includes("http") ? origin : `${protocol}://${origin}`;
 
-    const orderRef = `order-${Math.floor(Math.random() * 10000000000)}`;
+    const orderRef = `order-${randomBytes(10).toString("hex")}`;
 
     const session = await stripe.checkout.sessions.create({
       ui_mode: "embedded",
@@ -51,7 +88,7 @@ export async function POST(req: Request) {
   } catch (error: any) {
     console.error("Stripe error:", error);
     return NextResponse.json(
-      { error: error.message || "Internal server error" },
+      { error: "Could not start checkout. Please try again." },
       { status: 500 },
     );
   }

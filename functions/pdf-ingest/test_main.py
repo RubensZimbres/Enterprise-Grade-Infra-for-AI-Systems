@@ -18,8 +18,11 @@ class MockCloudEvent:
 @patch("main.storage.Client")
 @patch("main.VertexAIEmbeddings")
 @patch("main.PGVector")
+@patch("main.RecursiveCharacterTextSplitter")
 @patch("main.PyPDFLoader")
-def test_ingest_pdf_success(mock_loader, mock_pgvector, mock_embeddings, mock_storage):
+def test_ingest_pdf_success(
+    mock_loader, mock_splitter, mock_pgvector, mock_embeddings, mock_storage
+):
     # Setup Mocks
     mock_bucket = MagicMock()
     mock_blob = MagicMock()
@@ -27,12 +30,16 @@ def test_ingest_pdf_success(mock_loader, mock_pgvector, mock_embeddings, mock_st
     mock_bucket.blob.return_value = mock_blob
 
     # Mock Async Methods
-    mock_pgvector.return_value.add_documents = AsyncMock()
+    # aadd_documents is the async variant. main.py used to `await` the
+    # SYNCHRONOUS add_documents, which raises TypeError -- so this production
+    # ingestion path never wrote a single chunk to the vector store.
+    mock_pgvector.return_value.aadd_documents = AsyncMock()
 
     # Mock PDF Load
     mock_doc = MagicMock(page_content="Test Content")
     mock_doc.metadata = {}
     mock_loader.return_value.load.return_value = [mock_doc]
+    mock_splitter.return_value.split_documents.return_value = [mock_doc, mock_doc]
 
     # Event Data
     data = {"bucket": "test-bucket", "name": "test-doc.pdf"}
@@ -53,7 +60,13 @@ def test_ingest_pdf_success(mock_loader, mock_pgvector, mock_embeddings, mock_st
     mock_loader.assert_called()
 
     # Verify Vector Store Add
-    mock_pgvector.return_value.add_documents.assert_called()
+    mock_pgvector.return_value.aadd_documents.assert_called()
+
+    # Chunks are written with deterministic ids so an at-least-once retry of the
+    # same Storage event replaces them instead of duplicating them.
+    _, kwargs = mock_pgvector.return_value.aadd_documents.call_args
+    assert kwargs.get("ids"), "expected deterministic chunk ids"
+    assert all("test-bucket/" in i for i in kwargs["ids"])
 
 
 @patch("main.storage.Client")

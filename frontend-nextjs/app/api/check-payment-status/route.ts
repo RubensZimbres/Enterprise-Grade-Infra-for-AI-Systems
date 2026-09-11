@@ -20,14 +20,16 @@ export async function GET(req: Request) {
     if (session.status === "complete" && session.payment_status === "paid") {
       // Payment successful
 
-      // Set a cookie to indicate payment success (Basic implementation)
-      // In a real app, use a JWT or secure session store
-      cookies().set("payment_completed", "true", {
+      // Short-lived UI hint only. Authorisation is decided by the backend from
+      // the Firebase token plus the subscription row in Cloud SQL; this cookie
+      // is not, and must not become, a grant. It previously lasted 30 days and
+      // was issued to anyone presenting any completed Stripe session id.
+      cookies().set("payment_checkout_seen", "true", {
         httpOnly: true,
         secure: true,
         sameSite: "strict",
         path: "/",
-        maxAge: 60 * 60 * 24 * 30, // 30 days
+        maxAge: 60 * 10, // 10 minutes, just enough to survive the redirect
       });
 
       return NextResponse.json({

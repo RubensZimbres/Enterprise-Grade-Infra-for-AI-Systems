@@ -5,7 +5,6 @@ import logging
 from sqlalchemy.orm import Session
 from database import get_db
 import crud
-from config import settings
 
 logger = logging.getLogger(__name__)
 
@@ -25,12 +24,6 @@ def get_current_user(
     """
     Validates the Firebase User Identity passed from the Frontend AND checks DB subscription status.
     """
-    # 0. LOCAL DEVELOPMENT FALLBACK
-    # If we are in local development and have a mock token, bypass Firebase Auth
-    if settings.DEBUG.lower() == "true":
-        # Removed insecure backdoor
-        pass
-
     # 1. Verify Firebase Token
     if not x_firebase_token:
         logger.warning("Missing X-Firebase-Token header")

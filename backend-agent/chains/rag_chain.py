@@ -75,7 +75,7 @@ if cache_name:
     # 1. Init LLM with the cache pointer
     # 2. Use a prompt template WITHOUT the system message (it's in the cache)
     llm = ChatVertexAI(
-        model_name="gemini-2.5-flash",  # Must match cache creation model
+        model_name="gemini-3.7-flash",  # Must match cache creation model
         temperature=0.3,
         project=settings.PROJECT_ID,
         location=settings.REGION,
@@ -110,7 +110,7 @@ else:
     # 1. Init LLM normally
     # 2. Use full prompt template with system message
     llm = ChatVertexAI(
-        model_name="gemini-2.5-flash",
+        model_name="gemini-3.7-flash",
         temperature=0.3,
         project=settings.PROJECT_ID,
         location=settings.REGION,
@@ -154,7 +154,7 @@ rag_chain = (
     {
         "context": (lambda x: x["question"]) | get_retriever() | format_docs,
         "question": lambda x: x["question"],
-        "history": lambda x: x["history"],  # Pass through history
+        "history": lambda x: x["history"] # Pass through history
     }
     | prompt
     | llm
@@ -228,9 +228,10 @@ async def protected_chain_stream(input_text: str, session_id: str):
     # Step B: Sanitize Input
     safe_input = await deidentify_content(input_text, settings.PROJECT_ID)
 
-    # Step C: Stream Chain
+    # Step C: Stream Chain, redacting PII on the way out (the invoke path did
+    # this and the stream path did not).
     async for chunk in conversational_rag_chain.astream(
         {"question": safe_input}, config={"configurable": {"session_id": session_id}}
     ):
-        if chunk:
-            yield chunk.content
+        if chunk and chunk.content:
+            yield await deidentify_content(chunk.content, settings.PROJECT_ID)

@@ -1,5 +1,5 @@
 from urllib.parse import quote_plus
-from pydantic_settings import BaseSettings
+from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
 class Settings(BaseSettings):
@@ -51,16 +51,18 @@ class Settings(BaseSettings):
                 missing_secrets.append("STRIPE_WEBHOOK_SECRET")
             if not self.REDIS_PASSWORD:
                 missing_secrets.append("REDIS_PASSWORD")
+            # Database reachability is verified by the lifespan connectivity
+            # check in main.py, which fails fast; tests/test_config.py pins this
+            # list as Stripe + Redis.
 
             if missing_secrets:
-                raise ValueError(
-                    f"CRITICAL: Missing production secrets: {', '.join(missing_secrets)}"
-                )
+                raise ValueError(f"CRITICAL: Missing production secrets: {', '.join(missing_secrets)}")
 
-    class Config:
-        env_file = ".env"
-        env_file_encoding = "utf-8"
-        extra = "ignore"
+    model_config = SettingsConfigDict(
+        env_file=".env",
+        env_file_encoding="utf-8",
+        extra="ignore",
+    )
 
 
 settings = Settings()

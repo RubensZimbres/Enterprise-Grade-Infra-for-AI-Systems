@@ -1,4 +1,7 @@
 import logging
+import os
+from contextlib import asynccontextmanager
+
 import stripe
 import tiktoken
 from fastapi import FastAPI, HTTPException, Depends, Request, Header
@@ -36,20 +39,67 @@ logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 
 
-# Initialize Limiter
+# Number of proxies that append to X-Forwarded-For in front of this service.
+# Google Cloud Load Balancer appends "<client IP>, <GFE IP>", so the client IP
+# is the second entry from the right.
+TRUSTED_PROXY_HOPS = int(os.environ.get("TRUSTED_PROXY_HOPS", "2"))
+
+
 def get_real_ip(request: Request):
-    """
-    Extracts the real client IP from X-Forwarded-For header.
-    Falls back to remote address if header is missing.
+    """Client IP for rate limiting, counted from the right of X-Forwarded-For.
+
+    X-Forwarded-For is append-only and anything to the LEFT of the entries our
+    own infrastructure added is attacker-controlled. Reading element [0] meant a
+    caller could send a fresh X-Forwarded-For per request and never hit the
+    10/minute limit.
     """
     forwarded = request.headers.get("X-Forwarded-For")
     if forwarded:
-        return forwarded.split(",")[0].strip()
+        parts = [p.strip() for p in forwarded.split(",") if p.strip()]
+        if len(parts) >= TRUSTED_PROXY_HOPS:
+            return parts[-TRUSTED_PROXY_HOPS]
+        # Fewer hops than expected: the request did not traverse the expected
+        # proxy chain, so fall back to the socket peer rather than trusting it.
     return get_remote_address(request)
 
 
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    """Startup connectivity checks. Replaces the deprecated @app.on_event."""
+    logger.info("Starting up Backend Agent...")
+
+    try:
+        with engine.connect() as connection:
+            from sqlalchemy import text
+
+            connection.execute(text("SELECT 1"))
+        logger.info("Database connection successful.")
+    except Exception as e:
+        logger.error(f"Database connection failed: {e}")
+        raise RuntimeError("Database connection failed") from e  # Fail Fast
+
+    try:
+        import redis
+
+        logger.info(f"Connecting to Redis at {settings.REDIS_HOST}...")
+        r = redis.Redis(
+            host=settings.REDIS_HOST,
+            port=6379,
+            password=settings.REDIS_PASSWORD,
+            socket_connect_timeout=3,
+        )
+        r.ping()
+        logger.info("Redis connection successful.")
+    except Exception as e:
+        logger.error(f"Redis connection failed: {e}")
+        raise RuntimeError("Redis connection failed") from e  # Fail Fast
+
+    logger.info(f"Config: DB_HOST={settings.DB_HOST}, REDIS_HOST={settings.REDIS_HOST}")
+    yield
+
+
 limiter = Limiter(key_func=get_real_ip)
-app = FastAPI(title="Enterprise AI Agent", version="1.0.0")
+app = FastAPI(title="Enterprise AI Agent", version="1.0.0", lifespan=lifespan)
 
 
 # Request Logging Middleware
@@ -65,43 +115,6 @@ async def log_requests(request: Request, call_next):
         f"path={request.url.path} method={request.method} status={response.status_code} duration={formatted_process_time}ms"
     )
     return response
-
-
-# Startup Event: Connectivity Check
-@app.on_event("startup")
-async def startup_event():
-    logger.info("Starting up Backend Agent...")
-
-    # 1. Check Database Connectivity
-    try:
-        with engine.connect() as connection:
-            from sqlalchemy import text
-
-            connection.execute(text("SELECT 1"))
-        logger.info("✅ Database connection successful.")
-    except Exception as e:
-        logger.error(f"❌ Database connection failed: {e}")
-        raise RuntimeError(f"Database connection failed: {e}")  # Fail Fast
-
-    # 2. Check Redis Connectivity
-    try:
-        import redis
-
-        logger.info(f"Connecting to Redis at {settings.REDIS_HOST}...")
-        r = redis.Redis(
-            host=settings.REDIS_HOST,
-            port=6379,
-            password=settings.REDIS_PASSWORD,
-            socket_connect_timeout=3,
-        )
-        r.ping()
-        logger.info("✅ Redis connection successful.")
-    except Exception as e:
-        logger.error(f"❌ Redis connection failed: {e}")
-        raise RuntimeError(f"Redis connection failed: {e}")  # Fail Fast
-
-    # Check Settings (Redacted)
-    logger.info(f"Config: DB_HOST={settings.DB_HOST}, REDIS_HOST={settings.REDIS_HOST}")
 
 
 # Initialize DB
@@ -148,28 +161,31 @@ class ChatResponse(BaseModel):
     response: str
 
 
-def validate_token_count(text: str, limit: int = 2000):
-    """
-    Validates that the message token count is within limits using tiktoken.
-    """
+def _count_tokens(text: str) -> tuple:
+    """Return (token_count, exact). Falls back to a char estimate if tiktoken fails."""
     try:
-        encoding = tiktoken.get_encoding(
-            "cl100k_base"
-        )  # Standard encoding for GPT-4/3.5
-        num_tokens = len(encoding.encode(text))
-        if num_tokens > limit:
-            raise HTTPException(
-                status_code=400,
-                detail=f"Message too long. Tokens: {num_tokens}, Limit: {limit}",
-            )
+        encoding = tiktoken.get_encoding("cl100k_base")
+        return len(encoding.encode(text)), True
     except Exception as e:
-        # Fallback if tiktoken fails
-        logger.warning(f"Tiktoken failed: {e}. using character approximation.")
-        estimated_tokens = len(text) / 4
-        if estimated_tokens > limit:
-            raise HTTPException(
-                status_code=400, detail=f"Message too long (est). Limit: {limit}"
-            )
+        logger.warning(f"Tiktoken unavailable ({e}); using character approximation.")
+        return len(text) // 4, False
+
+
+def validate_token_count(text: str, limit: int = 2000):
+    """Reject messages above the token limit.
+
+    Counting is kept OUT of the try/except that guards tiktoken itself.
+    Previously the `raise HTTPException` lived inside the try and was caught by
+    a bare `except Exception`, so the exact check was dead and the real limit
+    was len(text)/4 -- a 4,300-token payload passed a 2,000-token cap.
+    """
+    num_tokens, exact = _count_tokens(text)
+    if num_tokens > limit:
+        suffix = "" if exact else " (estimated)"
+        raise HTTPException(
+            status_code=400,
+            detail=f"Message too long{suffix}. Tokens: {num_tokens}, Limit: {limit}",
+        )
 
 
 @app.get("/health")
@@ -203,7 +219,7 @@ async def stripe_webhook(
     except ValueError:
         logger.error("Invalid payload")
         raise HTTPException(status_code=400, detail="Invalid payload")
-    except stripe.error.SignatureVerificationError:
+    except stripe.SignatureVerificationError:
         logger.error("Invalid signature")
         raise HTTPException(status_code=400, detail="Invalid signature")
 
@@ -211,8 +227,20 @@ async def stripe_webhook(
 
     if event["type"] == "checkout.session.completed":
         session = event["data"]["object"]
-        customer_email = session.get("customer_email")
+        customer_email = (
+            session.get("customer_email")
+            or (session.get("customer_details") or {}).get("email")
+            or (session.get("metadata") or {}).get("customer_email")
+        )
         customer_id = session.get("customer")
+
+        if not customer_email:
+            # Do not fail silently: the customer has paid and would get nothing.
+            logger.error(
+                "checkout.session.completed with no resolvable email "
+                "(customer_id=%s, session=%s); subscription NOT activated.",
+                customer_id, session.get("id"),
+            )
 
         if customer_email:
             crud.update_user_subscription(db, customer_email, "active", customer_id)
@@ -311,5 +339,4 @@ async def stream_endpoint(
 if __name__ == "__main__":
     import uvicorn
 
-    # Listen on 0.0.0.0 because we are inside a container
     uvicorn.run(app, host="0.0.0.0", port=8080)
