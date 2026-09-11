@@ -1,20 +1,22 @@
-fastapi>=0.109.1
-uvicorn
-langchain-google-vertexai
-langchain-postgres
-langchain-google-firestore
+fastapi>=0.115.0
+uvicorn>=0.30.0
+# LangChain releases break APIs between minors; pin the major line.
+langchain-core>=0.3,<0.4
+langchain-google-vertexai>=2.0,<3.0
+langchain-postgres>=0.0.12,<1.0
+langchain-google-firestore>=0.5,<1.0
 google-cloud-dlp
 pgvector
 asyncpg
 psycopg[binary]
 pydantic-settings
 pypdf>=6.0.0
-langchain-community
+langchain-community>=0.3,<0.4
 google-auth
 requests>=2.32.2
 slowapi
-redis
-langchain-redis
+redis>=5.0
+langchain-redis>=0.1,<1.0
 opentelemetry-api
 opentelemetry-sdk
 opentelemetry-exporter-gcp-trace
@@ -23,16 +25,15 @@ opentelemetry-instrumentation-requests
 firebase-admin
 tenacity
 opentelemetry-instrumentation-langchain
-stripe
-sqlalchemy
+stripe>=11.0,<13.0
+sqlalchemy>=2.0,<3.0
 tiktoken
 # Test Dependencies
 pytest
 pytest-asyncio
 pytest-mock
 httpx
-pyasn1>=0.6.2
-langgraph
+langgraph>=0.2,<1.0
 
 # Security Fixes (Transitive Dependencies)
 protobuf>=6.33.5

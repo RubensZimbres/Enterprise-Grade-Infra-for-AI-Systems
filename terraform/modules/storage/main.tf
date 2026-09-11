@@ -6,11 +6,15 @@ resource "random_id" "bucket_suffix" {
 # deployment scope; managing a KMS key adds operational cost/complexity.
 #tfsec:ignore:google-storage-bucket-encryption-customer-key
 resource "google_storage_bucket" "data_bucket" {
-  name          = "${var.bucket_name_prefix}-${random_id.bucket_suffix.hex}"
-  location      = var.region
-  force_destroy = true
+  name     = "${var.bucket_name_prefix}-${random_id.bucket_suffix.hex}"
+  location = var.region
+  # This bucket holds the ingested knowledge base and is versioned for DR;
+  # force_destroy = true lets `terraform destroy` delete every object and
+  # version, while the database beside it has deletion_protection on.
+  force_destroy = false
 
   uniform_bucket_level_access = true
+  public_access_prevention    = "enforced"
 
   # 1. Enable Versioning for Disaster Recovery
   versioning {
@@ -57,8 +61,9 @@ resource "google_storage_bucket" "data_bucket" {
 resource "google_storage_bucket" "source_bucket" {
   name                        = "${var.project_id}-gcf-source-${random_id.bucket_suffix.hex}"
   location                    = var.region
-  force_destroy               = true
+  force_destroy               = true # Source archives are reproducible from CI
   uniform_bucket_level_access = true
+  public_access_prevention    = "enforced"
   # Source code buckets generally don't need complex versioning rules
   # as they are re-built from Git, but keeping recent versions is safe.
   versioning {

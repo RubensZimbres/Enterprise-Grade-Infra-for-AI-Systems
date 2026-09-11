@@ -6,6 +6,12 @@ from unittest.mock import MagicMock
 os.environ["PROJECT_ID"] = "test-project"
 os.environ["REGION"] = "us-central1"
 os.environ["DATABASE_URL"] = "sqlite:///./test.db"
+# config.Settings() raises unless DEBUG is "true" or every production secret is
+# present. Without this the whole suite fails at collection time.
+os.environ.setdefault("DEBUG", "true")
+os.environ.setdefault("STRIPE_API_KEY", "sk_test_dummy")
+os.environ.setdefault("STRIPE_WEBHOOK_SECRET", "whsec_test_dummy")
+os.environ.setdefault("REDIS_PASSWORD", "test-redis-password")
 
 # 2. Mock Google Cloud Secret Manager to avoid network calls during config import
 mock_secret_manager = MagicMock()

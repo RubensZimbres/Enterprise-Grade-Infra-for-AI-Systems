@@ -94,9 +94,12 @@ export async function POST(req: NextRequest) {
         serviceAuthHeaders = await client.getRequestHeaders();
         console.log("[Proxy] Generated Service-to-Service OIDC token");
       } catch (err) {
-        console.error(
-          "[Proxy] Failed to get service-to-service ID token:",
-          err,
+        console.error("[Proxy] Failed to get service-to-service ID token:", err);
+        // Continuing would send an unauthenticated request to a private Cloud
+        // Run service and surface as an opaque 403.
+        return NextResponse.json(
+          { error: "Service authentication unavailable. Please try again." },
+          { status: 503 },
         );
       }
     }
@@ -121,10 +124,10 @@ export async function POST(req: NextRequest) {
         `[Proxy] Backend responded: Status=${response.status} Duration=${duration}ms`,
       );
 
-      // If fallback triggered (Response object from fallback), return it
-      if (response.status === 503 && !response.body) {
-        // Opossum fallback might return a Response-like object depending on implementation
-        // But here our fallback returns a standard Response
+      // The fallback returns a real Response WITH a body, so it must be
+      // detected by status alone. Checking `!response.body` never matched and
+      // the "Circuit Open" JSON was streamed back as a 200 OK chat reply.
+      if (!response.ok) {
         return response;
       }
 
@@ -153,9 +156,10 @@ export async function POST(req: NextRequest) {
           { status: 503 },
         );
       }
+      // Do not reflect upstream error text to the browser
       return NextResponse.json(
-        { error: `Backend Request Failed: ${err.message}` },
-        { status: 500 },
+        { error: "Backend request failed. Please try again." },
+        { status: 502 },
       );
     }
   } catch (error) {
@@ -169,12 +173,7 @@ export async function POST(req: NextRequest) {
 
 // Handle OPTIONS for CORS preflight
 export async function OPTIONS() {
-  return new Response(null, {
-    status: 204,
-    headers: {
-      "Access-Control-Allow-Origin": "*",
-      "Access-Control-Allow-Methods": "POST, OPTIONS",
-      "Access-Control-Allow-Headers": "Content-Type, Authorization",
-    },
-  });
+  // This route is same-origin only; it previously advertised
+  // Access-Control-Allow-Origin: * on an authenticated endpoint.
+  return new Response(null, { status: 204 });
 }

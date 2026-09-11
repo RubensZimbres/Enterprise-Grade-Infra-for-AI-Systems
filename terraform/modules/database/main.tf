@@ -48,14 +48,17 @@ resource "google_sql_database_instance" "postgres" {
     ip_configuration {
       ipv4_enabled    = false # No public IP for security
       private_network = var.network_id
-      require_ssl     = true  # Enforce SSL/TLS for all DB connections
+      require_ssl     = true # Enforce SSL/TLS for all DB connections
     }
 
     backup_configuration {
-      enabled                        = true
-      start_time                     = "02:00"
-      binary_log_enabled             = true # Required for PITR
+      enabled    = true
+      start_time = "02:00"
+      # binary_log_enabled is MySQL-only and must be false when PITR is enabled.
+      # PostgreSQL PITR uses WAL retention, set explicitly below so it matches
+      # the 7 retained backups instead of defaulting to 1 day.
       point_in_time_recovery_enabled = true
+      transaction_log_retention_days = 7
 
       backup_retention_settings {
         retained_backups = 7

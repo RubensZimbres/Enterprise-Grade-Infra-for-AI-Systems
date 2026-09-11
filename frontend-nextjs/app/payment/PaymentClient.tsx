@@ -7,6 +7,7 @@ import {
   EmbeddedCheckout,
 } from "@stripe/react-stripe-js";
 import { Loader2, AlertCircle } from "lucide-react";
+import { auth } from "@/lib/firebase";
 
 interface PaymentClientProps {
   publishableKey: string;
@@ -24,12 +25,20 @@ export default function PaymentClient({ publishableKey }: PaymentClientProps) {
     setIsLoading(true);
     setError(null);
     try {
+      const token = await auth.currentUser?.getIdToken();
+      if (!token) {
+        throw new Error("Please sign in before starting a checkout.");
+      }
+
       const response = await fetch("/api/create-checkout-session", {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
+          // The server takes the billing email from this token, not from the
+          // form field, so a checkout cannot be aimed at someone else's account.
+          Authorization: `Bearer ${token}`,
         },
-        body: JSON.stringify({ email }),
+        body: JSON.stringify({}),
       });
 
       if (!response.ok) {

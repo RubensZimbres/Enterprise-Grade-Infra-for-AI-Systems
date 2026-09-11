@@ -16,6 +16,16 @@ jest.mock("@stripe/stripe-js", () => ({
   loadStripe: jest.fn().mockResolvedValue({}),
 }));
 
+// PaymentClient sends the Firebase ID token so the checkout route can derive
+// the billing email from a verified identity instead of a form field.
+jest.mock("@/lib/firebase", () => ({
+  auth: {
+    currentUser: {
+      getIdToken: jest.fn().mockResolvedValue("test-id-token"),
+    },
+  },
+}));
+
 // Mock fetch
 global.fetch = jest.fn();
 
@@ -58,14 +68,20 @@ describe("PaymentClient", () => {
       expect(screen.getByTestId("embedded-checkout")).toBeInTheDocument();
     });
 
-    // Check if fetch was called correctly
+    // The billing email must NOT be taken from the form body: the server reads
+    // it from the verified Firebase token, so a checkout cannot be aimed at an
+    // account the caller does not own.
     expect(global.fetch).toHaveBeenCalledWith(
       "/api/create-checkout-session",
       expect.objectContaining({
         method: "POST",
-        body: JSON.stringify({ email: "test@example.com" }),
+        headers: expect.objectContaining({
+          Authorization: "Bearer test-id-token",
+        }),
       }),
     );
+    const sentBody = (global.fetch as jest.Mock).mock.calls[0][1].body;
+    expect(JSON.parse(sentBody)).not.toHaveProperty("email");
   });
 
   it("handles API errors", async () => {

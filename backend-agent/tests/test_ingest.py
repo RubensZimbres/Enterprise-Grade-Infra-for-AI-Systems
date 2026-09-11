@@ -36,27 +36,30 @@ async def test_ingest_data_success():
         ]
 
         mock_vector_store = MockPGVector.return_value
-        # add_documents is async
-        mock_vector_store.add_documents = MagicMock()
+        # aadd_documents is the async variant. ingest.py used to `await` the
+        # SYNCHRONOUS add_documents, which raises
+        # "TypeError: object list can't be used in 'await' expression"
+        # on the script's last line -- the knowledge base could never be loaded.
+        mock_vector_store.aadd_documents = MagicMock()
 
         async def async_add_docs(docs):
             return
 
-        mock_vector_store.add_documents.side_effect = async_add_docs
+        mock_vector_store.aadd_documents.side_effect = async_add_docs
 
         # Run the function
         await ingest_data()
 
-        # Verify
-        MockLoader.assert_called_once()
-        mock_loader_instance.load.assert_called_once()
+        # Verify: one DirectoryLoader per glob (PDF and TXT)
+        assert MockLoader.call_count == 2
+        assert mock_loader_instance.load.call_count == 2
 
         MockSplitter.assert_called_once()
         mock_splitter_instance.split_documents.assert_called_once()
 
         MockEmbeddings.assert_called_once()
         MockPGVector.assert_called_once()
-        mock_vector_store.add_documents.assert_called_once()
+        mock_vector_store.aadd_documents.assert_called_once()
 
 
 @pytest.mark.asyncio
@@ -69,7 +72,7 @@ async def test_ingest_data_no_docs():
 
         await ingest_data()
 
-        MockLoader.assert_called_once()
+        assert MockLoader.call_count == 2  # one per glob
         # Should exit early
         with patch("ingest.RecursiveCharacterTextSplitter") as MockSplitter:
             MockSplitter.assert_not_called()
